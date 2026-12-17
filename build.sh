@@ -12,7 +12,7 @@ esac
 if [[ $target == gfx1151 && $aiter == true ]]; then
   echo 'AITER prebuild is CDNA-only' >&2; exit 2
 fi
-sha=168f85b3a1d85935da845cef2dd7fdd777329db1
+sha=16f6c2486550c81cb373efd13c5e02c74035cb1f
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 out=$PWD/dist/$target

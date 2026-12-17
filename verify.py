@@ -26,6 +26,16 @@ for path in sorted(Path.cwd().glob("*.whl")):
         members = wheel.namelist()
         if name == "sglang" and "sglang/__init__.py" not in members:
             raise ValueError("Missing SGLang package")
+        if name == "sglang":
+            # Keep the loader and model routing from the same revision as the aliases.
+            for member in (
+                "sglang/srt/configs/qwen4_exp.py",
+                "sglang/srt/hf_transformers/common.py",
+                "sglang/srt/hf_transformers/config.py",
+                "sglang/srt/models/qwen3_5.py",
+            ):
+                if wheel.read(member) != (Path("/src/python") / member).read_bytes():
+                    raise ValueError(f"Stale Qwen4 module: {member}")
         if name == "sglang-kernel":
             ext, = [p for p in members if p.startswith("sgl_kernel/common_ops") and p.endswith(".so")]
             if gpu.encode() not in wheel.read(ext):

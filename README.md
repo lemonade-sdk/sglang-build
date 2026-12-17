@@ -1,6 +1,6 @@
 # Experimental SGLang ROCm wheels for Lemonade
 
-Linux x86_64 only. [SGLang v1.0.0](https://github.com/sgl-project/sglang/tree/168f85b3a1d85935da845cef2dd7fdd777329db1) supplies the SDK stages, ROCm pyprojects and HIP sources. The build host needs Docker Buildx, Git, Bash and sufficient temporary disk space. It needs no GPU. Docker runs only during compilation.
+Linux x86_64 only. [SGLang 16f6c248](https://github.com/sgl-project/sglang/tree/16f6c2486550c81cb373efd13c5e02c74035cb1f) supplies the SDK stages, ROCm pyprojects and HIP sources. The build host needs Docker Buildx, Git, Bash and sufficient temporary disk space. It needs no GPU. Docker runs only during compilation.
 
 | Target | Build environment | AITER |
 | --- | --- | --- |
@@ -17,14 +17,16 @@ Each artifact includes SGLang with its Rust extension, sglang-kernel, optional A
 
 ## Consumer contract
 
+The pinned revision includes [Qwen4 checkpoint routing](https://github.com/sgl-project/sglang/pull/55674). Run `python test_qwen4.py` with the installed runtime before downloading weights. It checks MoE, dense and legacy configurations offline. This does not qualify W4A16 kernels.
+
 Choose the exact GPU and match Python, HIP, Torch and the C++ ABI before installing. GPU names in local versions and build tags do not drive pip hardware detection. Select exact wheel URLs and hashes. Use AMD's device-specific runtime dependencies separately. The output is not a full dependency lock or a portable server. Do not mix wheels with the vLLM Torch stack by assumption.
 
 Before promotion, test in a clean matching environment with the HIP dependencies from python/pyproject_other.toml, run pip check, import torch and sgl_kernel.common_ops, start python -m sglang.launch_server with a local model and verify streaming inference on each GPU. Check AITER imports and a real kernel where enabled. Upstream also installs AITER on Halo with execution disabled. Check for import requirements before declaring a minimal install. Verify licenses and notices before publishing.
 
 Upstream references
-- [Strix Halo build](https://github.com/sgl-project/sglang/blob/v1.0.0/docker/rocm-gfx1151.Dockerfile)
-- [Instinct build](https://github.com/sgl-project/sglang/blob/v1.0.0/docker/rocm.Dockerfile)
+- [Strix Halo build](https://github.com/sgl-project/sglang/blob/16f6c2486550c81cb373efd13c5e02c74035cb1f/docker/rocm-gfx1151.Dockerfile)
+- [Instinct build](https://github.com/sgl-project/sglang/blob/16f6c2486550c81cb373efd13c5e02c74035cb1f/docker/rocm.Dockerfile)
 - [AMD wheel index](https://stable.repo.amd.com/rocm/whl-next/)
-- [AITER](https://github.com/ROCm/aiter/tree/581579ab51ca26ddd4a08a6aa6aa983a78aaf276)
+- [AITER](https://github.com/ROCm/aiter/tree/09497204a230a265b419f27965563ed5325c9562)
 
 When updating, review the Docker stages, pyproject versions, upstream patches, AITER commit and workflow tag together. Build tools and transitive dependencies are not fully locked.

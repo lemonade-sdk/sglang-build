@@ -66,6 +66,6 @@ jobs:
             cp "$dir/manifest.json" "assets/${dir##*/}.json"
           done
           (cd assets && sha256sum *.whl *.json > SHA256SUMS)
-          gh release create "sglang-v1.0.0-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" assets/* \
+          gh release create "sglang-16f6c248-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" assets/* \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease \
             --notes "Experimental Linux ROCm wheels. See per-target manifests. Hardware validation pending."

@@ -14,18 +14,20 @@ python3 -m pip install --no-cache-dir 'setuptools>=75,<82' 'wheel>=0.43,<0.46' s
 mkdir /wheels
 cp python/pyproject_other.toml python/pyproject.toml
 # Build the Python/Rust package before generating any HIP intermediates.
-SETUPTOOLS_SCM_PRETEND_VERSION=1.0.0+lemonade.$TARGET_GFX   python3 -m pip wheel --no-build-isolation --no-deps -w /wheels ./python
+build_id="lemonade.$TARGET_GFX.g${SGL_SHA:0:8}"
+SETUPTOOLS_SCM_PRETEND_VERSION="1.0.0+$build_id" \
+  python3 -m pip wheel --no-build-isolation --no-deps -w /wheels ./python
 (
   cd python/sglang/kernels/aot
   cp pyproject_rocm.toml pyproject.toml
   if [[ $TARGET_GFX == gfx1151 ]]; then
     sh /src/docker/patches/sgl-kernel-gfx1151.sh setup_rocm.py
   fi
-  sed -i -E 's/^(version = "[^"]+)"/\1+lemonade.'"${TARGET_GFX}"'"/' pyproject.toml
+  sed -i -E 's/^(version = "[^"]+)"/\1+'"$build_id"'"/' pyproject.toml
   python3 setup_rocm.py bdist_wheel --dist-dir /wheels
 )
 if [[ $WITH_AITER == true ]]; then
-  export AITER_SHA=581579ab51ca26ddd4a08a6aa6aa983a78aaf276
+  export AITER_SHA=09497204a230a265b419f27965563ed5325c9562
   git init -q /tmp/aiter
   (
     cd /tmp/aiter
