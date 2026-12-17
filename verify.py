@@ -1,0 +1,46 @@
+"""Reject wrong or empty packages before exporting artifacts."""
+import hashlib
+import json
+import os
+import platform
+import zipfile
+from pathlib import Path
+from packaging.utils import parse_wheel_filename
+import torch
+
+gpu = os.environ["TARGET_GFX"]
+files = {}
+expected = {"sglang", "sglang-kernel"}
+if os.environ["WITH_AITER"] == "true":
+    expected.add("aiter")
+for path in sorted(Path.cwd().glob("*.whl")):
+    name, version, build, tags = parse_wheel_filename(path.name)
+    if name == "amd-aiter":
+        name = "aiter"
+    if name not in expected or gpu not in path.name:
+        raise ValueError(path.name)
+    expected.remove(name)
+    with zipfile.ZipFile(path) as wheel:
+        if wheel.testzip() is not None:
+            raise ValueError("Invalid wheel CRC")
+        members = wheel.namelist()
+        if name == "sglang" and "sglang/__init__.py" not in members:
+            raise ValueError("Missing SGLang package")
+        if name == "sglang-kernel":
+            ext, = [p for p in members if p.startswith("sgl_kernel/common_ops") and p.endswith(".so")]
+            if gpu.encode() not in wheel.read(ext):
+                raise ValueError("HIP target missing from common_ops")
+        if name == "aiter" and not any(p.endswith((".so", ".co")) for p in members):
+            raise ValueError("Empty AITER binary payload")
+    with path.open("rb") as stream:
+        digest = hashlib.sha256()
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+        files[path.name] = {"sha256": digest.hexdigest(),
+                            "bytes": path.stat().st_size}
+if expected:
+    raise ValueError(expected)
+data = dict(target=gpu, source=os.environ["SGL_SHA"], aiter=os.getenv("AITER_SHA"),
+            python=platform.python_version(), torch=str(torch.__version__), hip=torch.version.hip,
+            cxx11_abi=torch.compiled_with_cxx11_abi(), wheels=files, hardware_tested=False)
+Path("manifest.json").write_text(json.dumps(data, indent=2) + "\n")

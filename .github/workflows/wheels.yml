@@ -1,0 +1,71 @@
+name: ROCm wheels
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: GPU architecture
+        type: choice
+        options: [gfx1151, gfx942, gfx950, all]
+        default: gfx1151
+      aiter:
+        description: Prebuild AITER on CDNA (large runner recommended)
+        type: boolean
+        default: false
+      draft:
+        description: Also create a draft GitHub release
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        gpu: ${{ fromJSON(inputs.target == 'all' && '["gfx1151","gfx942","gfx950"]' || format('["{0}"]', inputs.target)) }}
+    runs-on: ${{ vars.SGLANG_BUILD_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile on Linux x86_64
+        env:
+          TARGET: ${{ matrix.gpu }}
+          AITER: ${{ inputs.aiter && matrix.gpu != 'gfx1151' }}
+        run: |
+          df -h .
+          docker buildx version
+          bash build.sh "$TARGET" "$AITER"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sglang-${{ matrix.gpu }}
+          path: dist/${{ matrix.gpu }}/
+          if-no-files-found: error
+          compression-level: 0
+  draft:
+    needs: build
+    if: inputs.draft && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sglang-*
+          path: artifacts
+      - name: Stage wheels for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir assets
+          for dir in artifacts/sglang-*; do
+            (cd "$dir" && sha256sum -c SHA256SUMS)
+            cp "$dir"/*.whl assets/
+            cp "$dir/manifest.json" "assets/${dir##*/}.json"
+          done
+          (cd assets && sha256sum *.whl *.json > SHA256SUMS)
+          gh release create "sglang-v1.0.0-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" assets/* \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease \
+            --notes "Experimental Linux ROCm wheels. See per-target manifests. Hardware validation pending."
