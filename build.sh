@@ -42,6 +42,14 @@ ARG JOBS
 COPY . /src
 WORKDIR /src
 RUN bash /src/compile.sh
+# Give dependency resolution its own BuildKit log and cache boundary.
+WORKDIR /wheels
+RUN if [ "$TARGET_GFX" = gfx1151 ]; then python3 /src/make_profile.py; fi
+RUN if [ "$TARGET_GFX" = gfx1151 ]; then \
+      sha256sum *.whl manifest.json lemonade-profile.json requirements.lock > SHA256SUMS; \
+    else \
+      sha256sum *.whl manifest.json > SHA256SUMS; \
+    fi
 FROM scratch AS wheel_export
 COPY --from=builder /wheels/ /
 DOCKER

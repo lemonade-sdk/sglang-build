@@ -12,6 +12,12 @@ hipcc --version
 curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
 python3 -m pip install --no-cache-dir 'setuptools>=75,<82' 'wheel>=0.43,<0.46' setuptools-rust setuptools-scm packaging ninja
 mkdir /wheels
+if [[ $TARGET_GFX == gfx1151 ]]; then
+  # AMD publishes this meta package as an sdist. Build it on the CI host
+  # before compiling kernels. The runtime installer still accepts wheels only.
+  python3 -m pip wheel --no-deps --no-cache-dir --wheel-dir /wheels \
+    --index-url https://stable.repo.amd.com/rocm/whl-next/ rocm==10.0.0
+fi
 cp python/pyproject_other.toml python/pyproject.toml
 # Build the Python/Rust package before generating any HIP intermediates.
 build_id="lemonade.$TARGET_GFX.g${SGL_SHA:0:8}"
@@ -67,18 +73,8 @@ PYTHON
     if [[ $TARGET_GFX == gfx1151 ]]; then
       export SETUPTOOLS_SCM_PRETEND_VERSION="0.0.0+lemonade.$TARGET_GFX.g${AITER_SHA:0:8}"
     fi
-    python3 setup.py bdist_wheel --build-number "1$TARGET_GFX" --dist-dir /wheels
+    python3 setup.py --quiet bdist_wheel --build-number "1$TARGET_GFX" --dist-dir /wheels
   )
 fi
 cd /wheels
-if [[ $TARGET_GFX == gfx1151 ]]; then
-  python3 -m pip download --only-binary=:all: --no-deps --no-cache-dir \
-    --index-url https://stable.repo.amd.com/rocm/whl-next/ rocm==10.0.0
-fi
 python3 /src/verify.py
-if [[ $TARGET_GFX == gfx1151 ]]; then
-  python3 /src/make_profile.py
-  sha256sum *.whl manifest.json lemonade-profile.json requirements.lock > SHA256SUMS
-else
-  sha256sum *.whl manifest.json > SHA256SUMS
-fi
