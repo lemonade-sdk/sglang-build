@@ -15,6 +15,9 @@ mkdir /wheels
 cp python/pyproject_other.toml python/pyproject.toml
 # Build the Python/Rust package before generating any HIP intermediates.
 build_id="lemonade.$TARGET_GFX.g${SGL_SHA:0:8}"
+if [[ $TARGET_GFX == gfx1151 ]]; then
+  build_id+=.rocm100
+fi
 SETUPTOOLS_SCM_PRETEND_VERSION="1.0.0+$build_id" \
   python3 -m pip wheel --no-build-isolation --no-deps -w /wheels ./python
 (
@@ -34,7 +37,24 @@ if [[ $WITH_AITER == true ]]; then
     git fetch --depth=1 https://github.com/ROCm/aiter.git "$AITER_SHA"
     git checkout -q --detach FETCH_HEAD
     git remote add origin https://github.com/ROCm/aiter.git
-    git submodule update --init --recursive
+    if [[ $TARGET_GFX == gfx1151 ]]; then
+      # Keep the JIT registry intact, limit only the offline build queue.
+      export ENABLE_CK=0
+      python3 - <<'PYTHON'
+from pathlib import Path
+p = Path("setup.py")
+src = p.read_text()
+needle = 'all_opts_args_build, _ = core.get_args_of_build("all", exclude=exclude_ops)'
+if src.count(needle) != 1:
+    raise SystemExit("Review AITER prebuild queue for this revision")
+p.write_text(src.replace(needle, needle + """
+        all_opts_args_build = [a for a in all_opts_args_build if a["md_name"] == "module_aiter_core"]
+        if len(all_opts_args_build) != 1:
+            raise RuntimeError("Missing AITER core build rule")"""))
+PYTHON
+    else
+      git submodule update --init --recursive
+    fi
     patchfile=aiter/ops/flydsl/kernels/mqa_logits/pa_mqa_logits_fp4_prefill.py
     sed -i 's/from functools import lru_cache/from functools import cache/;s/@lru_cache(maxsize=32)/@cache/' "$patchfile"
     if [[ $TARGET_GFX == gfx950 ]]; then
@@ -43,9 +63,22 @@ if [[ $WITH_AITER == true ]]; then
     python3 -m pip freeze | grep -Ei '^(torch|triton)==' > /tmp/constraints
     python3 -m pip install -c /tmp/constraints -r requirements.txt
     export PREBUILD_KERNELS=1 AITER_USE_SYSTEM_TRITON=1
+    # Shallow checkouts lack the release tags used by setuptools-scm.
+    if [[ $TARGET_GFX == gfx1151 ]]; then
+      export SETUPTOOLS_SCM_PRETEND_VERSION="0.0.0+lemonade.$TARGET_GFX.g${AITER_SHA:0:8}"
+    fi
     python3 setup.py bdist_wheel --build-number "1$TARGET_GFX" --dist-dir /wheels
   )
 fi
 cd /wheels
+if [[ $TARGET_GFX == gfx1151 ]]; then
+  python3 -m pip download --only-binary=:all: --no-deps --no-cache-dir \
+    --index-url https://stable.repo.amd.com/rocm/whl-next/ rocm==10.0.0
+fi
 python3 /src/verify.py
-sha256sum *.whl manifest.json > SHA256SUMS
+if [[ $TARGET_GFX == gfx1151 ]]; then
+  python3 /src/make_profile.py
+  sha256sum *.whl manifest.json lemonade-profile.json requirements.lock > SHA256SUMS
+else
+  sha256sum *.whl manifest.json > SHA256SUMS
+fi

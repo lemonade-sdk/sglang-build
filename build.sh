@@ -4,13 +4,17 @@ cd "$(dirname "$0")"
 target=${1:-gfx1151}
 aiter=${2:-false}
 case "$target" in
-  gfx1151) file=rocm-gfx1151.Dockerfile; stage=rocm-torch; arch=$target ;;
-  gfx942|gfx950) file=rocm.Dockerfile; stage=rocm1000-base; arch=$target-rocm1000 ;;
+  gfx1151|gfx942|gfx950) file=rocm.Dockerfile; stage=rocm1000-base; arch=$target-rocm1000 ;;
   *) echo "Unsupported target: $target" >&2; exit 2 ;;
 esac
 [[ $aiter == true || $aiter == false ]] || exit 2
-if [[ $target == gfx1151 && $aiter == true ]]; then
-  echo 'AITER prebuild is CDNA-only' >&2; exit 2
+sdk_args=()
+if [[ $target == gfx1151 ]]; then
+  # The upstream Triton override mutates Torch METADATA in-place. Keep
+  # the ABI-compatible, unmodified AMD pair for wheel-only consumers.
+  sdk_args=(--build-arg ROCM_DEVICE_ARCH_LIST=gfx1151
+            --build-arg ROCM1000_TRITON_OVERRIDE_VERSION=)
+  aiter=true
 fi
 sha=16f6c2486550c81cb373efd13c5e02c74035cb1f
 work=$(mktemp -d)
@@ -41,10 +45,10 @@ RUN bash /src/compile.sh
 FROM scratch AS wheel_export
 COPY --from=builder /wheels/ /
 DOCKER
-cp compile.sh verify.py "$work/"
-printf '\n!.gitignore\n!compile.sh\n!verify.py\n' >> "$work/.dockerignore"
+cp compile.sh verify.py make_profile.py "$work/"
+printf '\n!.gitignore\n!compile.sh\n!verify.py\n!make_profile.py\n' >> "$work/.dockerignore"
 docker buildx build --platform linux/amd64 --target wheel_export \
-  --build-arg GPU_ARCH="$arch" --build-arg TARGET_GFX="$target" \
+  "${sdk_args[@]}" --build-arg GPU_ARCH="$arch" --build-arg TARGET_GFX="$target" \
   --build-arg SGL_SHA="$sha" --build-arg WITH_AITER="$aiter" \
   --build-arg JOBS="${MAX_JOBS:-2}" -f "$work/Wheels.Dockerfile" \
   --output "type=local,dest=$out" "$work"

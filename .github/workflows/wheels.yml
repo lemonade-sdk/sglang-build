@@ -29,6 +29,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Make space for the pip SDK and clean runtime on disposable runners
+        if: runner.environment == 'github-hosted' && matrix.gpu == 'gfx1151'
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h .
       - name: Compile on Linux x86_64
         env:
           TARGET: ${{ matrix.gpu }}
@@ -50,6 +55,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           pattern: sglang-*
@@ -59,13 +67,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          tag="sglang-16f6c248-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           mkdir assets
           for dir in artifacts/sglang-*; do
             (cd "$dir" && sha256sum -c SHA256SUMS)
             cp "$dir"/*.whl assets/
+            if [[ "$dir" == artifacts/sglang-gfx1151 ]]; then
+              python3 make_profile.py "$dir" "$tag"
+            fi
             cp "$dir/manifest.json" "assets/${dir##*/}.json"
           done
           (cd assets && sha256sum *.whl *.json > SHA256SUMS)
-          gh release create "sglang-16f6c248-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" assets/* \
+          gh release create "$tag" assets/* \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease \
             --notes "Experimental Linux ROCm wheels. See per-target manifests. Hardware validation pending."
