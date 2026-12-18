@@ -12,6 +12,12 @@ from urllib.parse import quote, unquote, urlsplit
 from urllib.request import Request, urlopen
 
 AMD = "https://stable.repo.amd.com/rocm/whl-next/"
+# The aggregate pip index links to separate AMD artifact trees.
+AMD_WHEEL_ROOTS = (
+    AMD,
+    "https://stable.repo.amd.com/rocm/pytorch/whl-next/",
+    "https://stable.repo.amd.com/rocm/core/whl-next/",
+)
 STACK = ("torch", "torchvision", "torchaudio", "triton", "rocm-sdk-core",
          "rocm-sdk-libraries", "rocm-sdk-device-gfx1151",
          "amd-torch-device-gfx1151", "amd-torchvision-device-gfx1151")
@@ -48,7 +54,7 @@ def package(item, manifest):
             "files.pythonhosted.org", "stable.repo.amd.com"
         ):
             raise ValueError(url)
-        if name in STACK and not url.startswith(AMD):
+        if name in STACK and not url.startswith(AMD_WHEEL_ROOTS):
             raise ValueError(f"Unexpected ROCm source: {url}")
         if name.startswith(("cuda-", "nvidia-", "cupy-cuda", "pytorch-triton-rocm")):
             raise ValueError(name)
