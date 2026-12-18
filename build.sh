@@ -54,7 +54,8 @@ FROM scratch AS wheel_export
 COPY --from=builder /wheels/ /
 DOCKER
 cp compile.sh verify.py make_profile.py "$work/"
-printf '\n!.gitignore\n!compile.sh\n!verify.py\n!make_profile.py\n' >> "$work/.dockerignore"
+cp -r lemonade-sglang-rocm "$work/"
+printf '\n!.gitignore\n!compile.sh\n!verify.py\n!make_profile.py\n!lemonade-sglang-rocm\n' >> "$work/.dockerignore"
 docker buildx build --platform linux/amd64 --target wheel_export \
   "${sdk_args[@]}" --build-arg GPU_ARCH="$arch" --build-arg TARGET_GFX="$target" \
   --build-arg SGL_SHA="$sha" --build-arg WITH_AITER="$aiter" \

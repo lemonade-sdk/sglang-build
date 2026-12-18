@@ -1,0 +1,33 @@
+{
+  "sglang": "1.0.0+lemonade.gfx1151.g16f6c248.rocm100",
+  "targets": {
+    "sglang.kernels.jit.utils.compile.toolchain.base_link_flags": "a1e6b9658747a721",
+    "sglang.kernels.ops.attention.linear.fused_sigmoid_gating_recurrent._select_recurrent_launch_config": "0158300e8f3d38e7",
+    "sglang.kernels.ops.attention.linear.gdn_replayssm_spec_decode.gdn_replayssm_spec_decode": "7e062b2019b9e697",
+    "sglang.srt.layers.attention.qsa.kernel.qsa_fast_topk": "31de79c679895646",
+    "sglang.srt.layers.attention.qsa.mqa.qsa_mqa_decode": "49824a6f2e77a853",
+    "sglang.srt.layers.attention.qsa.qsa_indexer.QSAIndexer._use_fused_prep": "2fb6b41ab9b8921f",
+    "sglang.srt.layers.attention.qsa.qsa_indexer.QSAIndexer.select_decode_tokens": "452b5f1a2ef643f2",
+    "sglang.srt.layers.hyperconnection.GatedResidual.__init__": "d81f0dbd86167c6c",
+    "sglang.srt.layers.hyperconnection.GatedResidual.combine": "0025014494256fff",
+    "sglang.srt.layers.hyperconnection.GatedResidual.combine_and_normalize": "b94dbc9700ec0029",
+    "sglang.srt.layers.hyperconnection.GatedResidual.mix": "25940769d8932849",
+    "sglang.srt.layers.hyperconnection.GroupedGemmaRMSNorm.__init__": "b1c1d6de50d621b1",
+    "sglang.srt.layers.hyperconnection.GroupedGemmaRMSNorm.forward": "1130bf7c43bf4b3f",
+    "sglang.srt.layers.moe.moe_runner.triton_utils.fused_moe._fused_moe_kernel_sequence": "86a39486026e9e01",
+    "sglang.srt.layers.moe.moe_runner.triton_utils.fused_moe.fused_experts_impl": "07cecdfbecc6b1d3",
+    "sglang.srt.layers.quantization.compressed_tensors.schemes.compressed_tensors_wNa16.CompressedTensorsWNA16.apply_weights": "0ebcd6e04a11c4cf",
+    "sglang.srt.layers.quantization.compressed_tensors.schemes.compressed_tensors_wNa16.CompressedTensorsWNA16.process_weights_after_loading": "51e99c03e51ab358",
+    "sglang.srt.layers.quantization.unquant.UnquantizedLinearMethod.apply": "ce28473c42412f63",
+    "sglang.srt.models.qwen2_moe.Qwen2MoeSparseMoeBlock._append_shared_to_topk_output": "e1db8c9457d35e33",
+    "sglang.srt.models.qwen2_moe.Qwen2MoeSparseMoeBlock._forward_router_experts": "cec6b40b23bb7d51",
+    "sglang.srt.models.qwen2_moe._qwen_fuses_on_this_platform": "89559ce4c8058f35",
+    "sglang.srt.models.qwen3_5_mtp.Qwen3_5ForCausalLMMTP.set_lm_head_from_target": "dab95f717d24728c",
+    "sglang.srt.models.qwen4_exp.Qwen4ExpForConditionalGeneration.get_embed_and_head": "38c98c6bd9871711",
+    "sglang.srt.models.qwen4_exp.Qwen4ExpForConditionalGeneration.precompile_kernels_after_loading": "7fcaff50b32b233e",
+    "sglang.srt.models.qwen4_exp.Qwen4ExpPLEGroupedNorm.__init__": "4cc8252ce79466eb",
+    "sglang.srt.models.qwen4_exp.Qwen4ExpPLEGroupedNorm.forward": "046e2ba471ac1016",
+    "sglang.srt.models.qwen4_exp_mtp.Qwen4ExpForCausalLMMTP.__init__": "e68cd9512c2358ea",
+    "sglang.srt.speculative.eagle_worker_v2.EagleDraftWorker.init_lm_head": "a2232462de7a2a21"
+  }
+}

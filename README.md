@@ -13,11 +13,17 @@ Run **Actions → ROCm wheels → Run workflow** or use a clean checkout and run
 The second argument enables the experimental AITER build using the upstream CDNA source pin.
 Select all to fan out. Halo always prebuilds the AITER import core with CK disabled. Set repository variable SGLANG_BUILD_RUNNER to a larger Linux runner label if needed. Plan for 80+ GB free for ROCm builds and more for AITER. The default hosted runner can run out of disk. Use MAX_JOBS locally to tune compilation.
 
-Each artifact includes SGLang with its Rust extension, sglang-kernel, optional AITER, a manifest and SHA256SUMS. The HIP compiler targets one GPU. Upstream packages may also contain generic sources and prebuilt resources for other devices. The manifest records the actual compiler environment. Only draft prereleases are created when explicitly requested on main.
+Each artifact includes SGLang with its Rust extension, sglang-kernel, optional AITER, a manifest and SHA256SUMS. The gfx1151 artifact also includes the lemonade-sglang-rocm plugin. The HIP compiler targets one GPU. Upstream packages may also contain generic sources and prebuilt resources for other devices. The manifest records the actual compiler environment. Only draft prereleases are created when explicitly requested on main.
+
+## ROCm plugin
+
+SGLang is built from the pinned upstream source without changes. [lemonade-sglang-rocm](lemonade-sglang-rocm/README.md) loads through SGLang's `sglang.srt.plugins` entry point and attaches ROCm fixes and gfx115x decode kernels with SGLang's hook API. Dense W4A16 checkpoints and MTP with a quantized `lm_head` do not load on ROCm without it. Its kernels raise Qwen4-35B-A3B-W4A16 decode on a Radeon 8060S from 37 to 108 tok/s for one stream and from 83 to 197 tok/s for four streams, with MTP.
+
+compile.sh builds it for gfx1151 as `<plugin version>+g<SGLang commit>`. verify.py checks the version, the entry point and the recorded source fingerprints. make_profile.py fails when the source of any hooked SGLang function differs from those fingerprints, so a new SGLang pin cannot ship a plugin that was not checked against it. Update the fingerprints with the pin, as described in the plugin README.
 
 ## Strix Halo installation profile
 
-Run the workflow with target gfx1151 and draft enabled. The sglang-gfx1151 artifact contains SGLang, the HIP kernel, amd-aiter and the unmodified AMD rocm meta wheel. The builder resolves the runtime in a fresh environment and runs pip check. The SDK compiler stays on the builder. Keep the four local wheels beside lemonade-profile.json, manifest.json, requirements.lock and SHA256SUMS. Check the directory with the Lemonade branch's `python3 tools/sglang_rocm_profile.py check DIR` before local installation.
+Run the workflow with target gfx1151 and draft enabled. The sglang-gfx1151 artifact contains SGLang, the HIP kernel, amd-aiter, the unmodified AMD rocm meta wheel and the plugin. The builder resolves the runtime in a fresh environment, runs pip check and the plugin's fingerprint check. The SDK compiler stays on the builder. Keep the five local wheels beside lemonade-profile.json, manifest.json, requirements.lock and SHA256SUMS. Check the directory with the Lemonade branch's `python3 tools/sglang_rocm_profile.py check DIR` before local installation.
 
 The draft contains lemonade-profile-gfx1151.json with final release URLs. Those URLs work after publication. Download the profile and run `python3 tools/sglang_rocm_profile.py pin lemonade-profile-gfx1151.json` in Lemonade to verify downloads. Pinning the resource is a separate consumer change. Hardware validation is still required. SGLANG_USE_AITER=0 disables execution, but SGLang imports aiter.ops.shuffle during startup.
 
@@ -35,4 +41,4 @@ Upstream references
 - [AMD wheel index](https://stable.repo.amd.com/rocm/whl-next/)
 - [AITER](https://github.com/ROCm/aiter/tree/09497204a230a265b419f27965563ed5325c9562)
 
-When updating, review the Docker stages, pyproject versions, upstream patches, AITER commit and workflow tag together. Build tools and transitive dependencies are not fully locked.
+When updating, review the Docker stages, pyproject versions, upstream patches, AITER commit, plugin fingerprints and workflow tag together. Build tools and transitive dependencies are not fully locked.

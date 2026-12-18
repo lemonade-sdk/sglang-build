@@ -76,5 +76,10 @@ PYTHON
     python3 setup.py --quiet bdist_wheel --build-number "1$TARGET_GFX" --dist-dir /wheels
   )
 fi
+if [[ $TARGET_GFX == gfx1151 ]]; then
+  # The plugin's hook fingerprints hold for this SGLang commit only; its version names it.
+  sed -i -E 's/^(version = "[^"+]+)"/\1+g'"${SGL_SHA:0:8}"'"/' /src/lemonade-sglang-rocm/pyproject.toml
+  python3 -m pip wheel --no-build-isolation --no-deps -w /wheels /src/lemonade-sglang-rocm
+fi
 cd /wheels
 python3 /src/verify.py

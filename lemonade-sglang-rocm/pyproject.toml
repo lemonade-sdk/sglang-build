@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lemonade-sglang-rocm"
+version = "0.1.0"
+description = "ROCm enablement and gfx115x (RDNA3.5) kernels for an unmodified SGLang, loaded as an SGLang plugin"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+# The fingerprints are validated against exactly this SGLang build; other builds load
+# the plugin but skip every feature whose targets changed.
+dependencies = ["sglang"]
+
+[project.entry-points."sglang.srt.plugins"]
+lemonade_sglang_rocm = "lemonade_sglang_rocm:register"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+lemonade_sglang_rocm = ["fingerprints.json"]
+
+[tool.black]
+line-length = 100

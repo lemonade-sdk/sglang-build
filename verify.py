@@ -1,4 +1,5 @@
 """Reject wrong or empty packages before exporting artifacts."""
+import configparser
 import hashlib
 import json
 import os
@@ -12,15 +13,19 @@ gpu = os.environ["TARGET_GFX"]
 files = {}
 expected = {"sglang", "sglang-kernel"}
 if gpu == "gfx1151":
-    expected.add("rocm")
+    expected.update(("rocm", "lemonade-sglang-rocm"))
 if os.environ["WITH_AITER"] == "true":
     expected.add("aiter")
 for path in sorted(Path.cwd().glob("*.whl")):
     name, version, build, tags = parse_wheel_filename(path.name)
     if name == "amd-aiter":
         name = "aiter"
-    if name not in expected or (name != "rocm" and gpu not in path.name):
+    if name not in expected or (
+        name not in ("rocm", "lemonade-sglang-rocm") and gpu not in path.name
+    ):
         raise ValueError(path.name)
+    if name == "lemonade-sglang-rocm" and version.local != "g" + os.environ["SGL_SHA"][:8]:
+        raise ValueError(f"Plugin not versioned for this SGLang commit: {path.name}")
     expected.remove(name)
     with zipfile.ZipFile(path) as wheel:
         if wheel.testzip() is not None:
@@ -44,6 +49,16 @@ for path in sorted(Path.cwd().glob("*.whl")):
                 raise ValueError("HIP target missing from common_ops")
         if name == "rocm" and "rocm_sdk/__init__.py" not in members:
             raise ValueError("Missing ROCm SDK entry point")
+        if name == "lemonade-sglang-rocm":
+            # SGLang loads the plugin only through this entry point.
+            entry_points = configparser.ConfigParser()
+            entry_points.read_string(wheel.read(
+                f"lemonade_sglang_rocm-{version}.dist-info/entry_points.txt").decode())
+            if entry_points.get("sglang.srt.plugins", "lemonade_sglang_rocm",
+                                fallback=None) != "lemonade_sglang_rocm:register":
+                raise ValueError("Missing SGLang plugin entry point")
+            if "lemonade_sglang_rocm/fingerprints.json" not in members:
+                raise ValueError("Missing plugin fingerprints")
         if gpu == "gfx1151" and name == "aiter" and not any(
             Path(m).parent == Path("aiter/jit") and Path(m).match("module_aiter_core*.so")
             for m in members

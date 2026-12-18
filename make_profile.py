@@ -3,6 +3,7 @@ import concurrent.futures
 import hashlib
 import importlib.metadata as md
 import json
+import os
 import re
 import subprocess
 import sys
@@ -21,7 +22,7 @@ AMD_WHEEL_ROOTS = (
 STACK = ("torch", "torchvision", "torchaudio", "triton", "rocm-sdk-core",
          "rocm-sdk-libraries", "rocm-sdk-device-gfx1151",
          "amd-torch-device-gfx1151", "amd-torchvision-device-gfx1151")
-LOCAL = {"sglang", "sglang-kernel", "amd-aiter", "rocm"}
+LOCAL = {"sglang", "sglang-kernel", "amd-aiter", "rocm", "lemonade-sglang-rocm"}
 
 
 def remote_size(url):
@@ -115,6 +116,11 @@ def resolve():
                         "compressed-tensors==0.16.0", "pyyaml", "accelerate", "soundfile",
                         "fastokens>=0.3.5"], check=True)
         subprocess.run([*pip, "check"], check=True)
+        # The plugin skips hooks whose SGLang source changed, so a stale fingerprint would
+        # silently drop decode speed. Like Lemonade, use the environment's own ROCm SDK.
+        env = {k: v for k, v in os.environ.items() if k not in ("ROCM_PATH", "ROCM_HOME")}
+        subprocess.run([tmp + "/bin/python", "-m", "lemonade_sglang_rocm.fingerprints"],
+                       check=True, env=env, cwd=tmp)
         data = profile(manifest, json.loads(report.read_text()))
     Path("lemonade-profile.json").write_text(json.dumps(data, indent=2) + "\n")
     Path("requirements.lock").write_text("".join(
